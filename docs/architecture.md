@@ -115,4 +115,5 @@ The socket file is created with mode `0600` in a folder only you can read.
 | `~/Library/Application Support/zest/settings.zsh` | Settings the shell reads at startup |
 | `~/Library/Application Support/zest/usage.json` | How often you picked each suggestion |
 | `~/.config/zest/specs/` | Your specs |
+| `~/.config/zest/config.yaml` | Security mode ([docs](security-modes.md)) |
 | `defaults read io.github.rostik32.zest` | App settings |

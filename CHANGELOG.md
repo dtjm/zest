@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Paranoid mode: set `mode: paranoid` in `~/.config/zest/config.yaml` (or `ZEST_MODE=paranoid`) and zest
+  runs no external program for specs and makes no network request, update checks included. A broken
+  config file counts as paranoid. `zest config` shows the mode in effect. See docs/security-modes.md.
+
 ## 0.1.8 — 2026-11-17
 
 - Specs for AI coding agents: Codex, aider, opencode, Amp, goose and llm.

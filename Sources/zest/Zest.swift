@@ -9,7 +9,7 @@ struct Zest: ParsableCommand {
         abstract: "Autocomplete popup for zsh on macOS.",
         discussion: "The popup itself runs in Zest.app. This tool helps you write and check specs.",
         version: ZestVersion.current,
-        subcommands: [Complete.self, Validate.self, Gen.self, BuildSpecs.self, Init.self, Doctor.self, Serve.self, ThemeCommand.self]
+        subcommands: [Complete.self, Validate.self, Gen.self, BuildSpecs.self, Init.self, Doctor.self, Serve.self, ThemeCommand.self, Config.self]
     )
 }
 
@@ -282,6 +282,38 @@ struct Doctor: ParsableCommand {
         line(zshrc.contains("zest"), "~/.zshrc loads zest")
         line(FileManager.default.fileExists(atPath: Paths.socket.path), "Zest.app is running (\(Paths.socket.path))")
         line(ProcessInfo.processInfo.environment["ZEST_SESSION"] != nil, "This shell is connected to zest")
+        let config = ZestConfig.load()
+        line(config.problem == nil, "Security mode: \(config.mode.rawValue) (\(config.modeSource))")
+    }
+}
+
+// MARK: - config
+
+struct Config: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Show the security mode zest is running in.",
+        discussion: """
+        Set it in \(ZestConfig.fileURL.path):
+
+            mode: paranoid
+
+        standard (default): specs may run generator scripts; the app checks GitHub for updates.
+        paranoid: no external program runs and no network request is made.
+
+        ZEST_MODE=paranoid in the environment works too. If both are set, the stricter one wins.
+        A config file zest cannot read counts as paranoid. Zest.app does not need a restart:
+        it notices when the file changes.
+        """)
+
+    func run() throws {
+        let config = ZestConfig.load()
+        print("mode:    \(config.mode.rawValue), \(config.mode.summary)")
+        print("from:    \(config.modeSource)")
+        print("file:    \(ZestConfig.fileURL.path)\(FileManager.default.fileExists(atPath: ZestConfig.fileURL.path) ? "" : " (not present)")")
+        if let problem = config.problem {
+            print("problem: \(problem)")
+            throw ExitCode.failure
+        }
     }
 }
 

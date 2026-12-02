@@ -57,7 +57,18 @@ final class Updater: ObservableObject {
         Task { await check(userInitiated: false) }
     }
 
+    /// Update checks and downloads are network requests, so the security mode can forbid them.
+    private var networkBlocked: Bool { !ConfigStore.shared.mode.allowsNetwork }
+
     func check(userInitiated: Bool) async {
+        if networkBlocked {
+            // Background ticks stay silent; only a click on "Check Now" gets an answer.
+            guard userInitiated else { return }
+            let message = "zest is in \(ConfigStore.shared.mode.rawValue) mode, which makes no network requests."
+            status = .failed("disabled by \(ConfigStore.shared.mode.rawValue) mode")
+            alert("Updates are turned off", message)
+            return
+        }
         status = .checking
         Pref.defaults.set(Date().timeIntervalSince1970, forKey: Pref.lastUpdateCheck)
         do {
@@ -106,6 +117,7 @@ final class Updater: ObservableObject {
     }
 
     func install() async {
+        guard !networkBlocked else { return }
         guard let release = latest,
               let zip = release.assets.first(where: { $0.name == "Zest.zip" }),
               let sum = release.assets.first(where: { $0.name == "Zest.zip.sha256" })

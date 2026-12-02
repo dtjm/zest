@@ -57,9 +57,25 @@ public protocol ShellRunner: Sendable {
 }
 
 public struct ProcessShellRunner: ShellRunner {
-    public init() {}
+    private let config: ConfigStore
+
+    /// Every program zest starts for a spec goes through here, and the security mode in
+    /// `config` is checked on each call (see `SecurityMode`).
+    public init(config: ConfigStore = .shared) {
+        self.config = config
+    }
+
+    /// Exit status of a script that the security mode refused to run (shell convention for
+    /// "found but not executable").
+    public static let blockedStatus: Int32 = 126
 
     public func run(_ script: Script, cwd: String, timeout: TimeInterval) -> ShellResult {
+        let mode = config.mode
+        guard mode.allowsExecutables else {
+            return ShellResult(
+                stdout: "", stderr: "zest: blocked, \(mode.rawValue) mode runs no external programs",
+                status: Self.blockedStatus)
+        }
         let process = Process()
         switch script {
         case .shell(let command):
