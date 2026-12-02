@@ -295,25 +295,52 @@ struct Config: ParsableCommand {
         discussion: """
         Set it in \(ZestConfig.fileURL.path):
 
-            mode: paranoid
+            mode: safe
+            safe:
+              allow: [jj]
 
         standard (default): specs may run generator scripts; the app checks GitHub for updates.
+        safe: only allowlisted tools run (git, hardened so it cannot start other programs, plus
+              what you list under safe.allow), all without network access. No update checks.
         paranoid: no external program runs and no network request is made.
 
-        ZEST_SAFETY_MODE=paranoid in the environment works too. If both are set, the stricter one wins.
+        ZEST_SAFETY_MODE=safe in the environment works too. If both are set, the stricter one wins.
         A config file zest cannot read counts as paranoid. Zest.app does not need a restart:
         it notices when the file changes.
         """)
+
+    @ArgumentParser.Option(help: "Show what the mode in effect would do with this command line, without running it.")
+    var check: String?
 
     func run() throws {
         let config = ZestConfig.load()
         print("mode:    \(config.mode.rawValue), \(config.mode.summary)")
         print("from:    \(config.modeSource)")
         print("file:    \(ZestConfig.fileURL.path)\(FileManager.default.fileExists(atPath: ZestConfig.fileURL.path) ? "" : " (not present)")")
-        if let problem = config.problem {
-            print("problem: \(problem)")
-            throw ExitCode.failure
+        if config.mode == .safe {
+            let tools = ExecutionPolicy.builtInTools.union(config.safeAllow).sorted()
+            print("tools:   \(tools.joined(separator: ", "))")
         }
+        if let problem = config.problem { print("problem: \(problem)") }
+        if let check {
+            let env = ProcessInfo.processInfo.environment
+            switch config.mode {
+            case .standard:
+                print("check:   allowed, standard mode runs any script: \(check)")
+            case .paranoid:
+                print("check:   denied, paranoid mode runs no external programs")
+            case .safe:
+                let policy = ExecutionPolicy(extraTools: Set(config.safeAllow))
+                switch policy.prepare(.shell(check), searchPath: ProcessShellRunner.searchPath(env["PATH"]), environment: env) {
+                case .deny(let reason):
+                    print("check:   denied, \(reason)")
+                case .run(let command):
+                    print("check:   allowed, would run without network:")
+                    print("         \(([command.executable] + command.arguments).joined(separator: " "))")
+                }
+            }
+        }
+        if config.problem != nil { throw ExitCode.failure }
     }
 }
 
