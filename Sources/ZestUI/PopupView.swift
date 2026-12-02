@@ -10,6 +10,10 @@ public final class PopupModel: ObservableObject {
     @Published public var items: [Completion] = []
     @Published public var selected = 0
     @Published public var isLoading = false
+    /// A hint under the suggestions, e.g. that a program was not run.
+    @Published public var notice: String?
+    /// Shown as a lock badge while a restricted safety mode is on (e.g. "Paranoid").
+    @Published public var safetyBadge: String?
     @Published public var fontSize: CGFloat = 13
     @Published public var visibleRows = 8
     @Published public var showDescriptions = true
@@ -23,7 +27,8 @@ public final class PopupModel: ObservableObject {
     func font(bold: Bool = false) -> Font { PopupFont.font(fontName, size: fontSize, bold: bold) }
 
     public var rowHeight: CGFloat { (fontSize + 9).rounded() }
-    public var footerHeight: CGFloat { showDescriptions ? rowHeight + 2 : 0 }
+    public var showsFooter: Bool { showDescriptions || notice != nil }
+    public var footerHeight: CGFloat { showsFooter ? rowHeight + 2 : 0 }
     public var iconSize: CGFloat { (fontSize + 3).rounded() }
 
     public func height(itemCount: Int) -> CGFloat {
@@ -62,7 +67,7 @@ public struct PopupView: View {
                 .onChange(of: model.selected) { _, new in proxy.scrollTo(new) }
                 .onChange(of: model.items) { _, _ in proxy.scrollTo(model.selected) }
             }
-            if model.showDescriptions {
+            if model.showsFooter {
                 Rectangle().fill(model.palette.border).frame(height: 1)
                 Footer(model: model)
             }
@@ -126,12 +131,31 @@ private struct Footer: View {
     var body: some View {
         HStack(spacing: 6) {
             let item = model.items.indices.contains(model.selected) ? model.items[model.selected] : nil
-            Text(item?.description ?? item?.name ?? "")
-                .font(.system(size: model.fontSize - 1).italic())
-                .foregroundStyle(model.palette.subcommand)
-                .lineLimit(1)
-                .truncationMode(.tail)
+            if let notice = model.notice {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: model.fontSize - 2))
+                    .foregroundStyle(model.palette.dim)
+                Text(notice)
+                    .font(.system(size: model.fontSize - 1).italic())
+                    .foregroundStyle(model.palette.dim)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            } else {
+                Text(model.showDescriptions ? (item?.description ?? item?.name ?? "") : "")
+                    .font(.system(size: model.fontSize - 1).italic())
+                    .foregroundStyle(model.palette.subcommand)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
             Spacer(minLength: 4)
+            if let badge = model.safetyBadge {
+                Label(badge, systemImage: "lock.fill")
+                    .labelStyle(.titleAndIcon)
+                    .font(.system(size: model.fontSize - 3, weight: .medium))
+                    .foregroundStyle(model.palette.dim)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
             if model.isLoading {
                 ProgressView().controlSize(.mini).tint(model.palette.dim)
             }

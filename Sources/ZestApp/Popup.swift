@@ -132,7 +132,7 @@ final class PopupController {
     }
 
     func show(_ state: CompletionController.State, width: CGFloat) {
-        guard state.visible, !state.items.isEmpty, let front = NSWorkspace.shared.frontmostApplication else {
+        guard state.visible, !state.items.isEmpty || state.notice != nil, let front = NSWorkspace.shared.frontmostApplication else {
             hide()
             return
         }
@@ -154,6 +154,7 @@ final class PopupController {
         if model.items != state.items { model.items = state.items }
         if model.selected != state.selected { model.selected = state.selected }
         if model.isLoading != state.isLoading { model.isLoading = state.isLoading }
+        if model.notice != state.notice { model.notice = state.notice }
 
         let height = model.height(itemCount: state.items.count)
         // Line up the suggestion text with the start of the word being completed.

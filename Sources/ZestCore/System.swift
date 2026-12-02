@@ -43,11 +43,14 @@ public struct ShellResult: Equatable, Sendable {
     public var stdout: String
     public var stderr: String
     public var status: Int32
+    /// Set when the safety mode refused to run the program: the program that was not run.
+    public var blockedProgram: String?
 
-    public init(stdout: String, stderr: String = "", status: Int32 = 0) {
+    public init(stdout: String, stderr: String = "", status: Int32 = 0, blockedProgram: String? = nil) {
         self.stdout = stdout
         self.stderr = stderr
         self.status = status
+        self.blockedProgram = blockedProgram
     }
 }
 

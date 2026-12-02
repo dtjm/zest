@@ -5,6 +5,7 @@ struct Collector {
     var query: String
     var items: [Completion] = []
     var isLoading = false
+    var notice: String?
     var commandPath: [String] = []
 
     init(query: String) {
@@ -103,6 +104,6 @@ struct Collector {
             unique.append(item)
             if unique.count >= settings.maxItems { break }
         }
-        return CompletionResult(items: unique, query: query, isLoading: isLoading, commandPath: commandPath)
+        return CompletionResult(items: unique, query: query, isLoading: isLoading, commandPath: commandPath, notice: notice)
     }
 }

@@ -70,6 +70,8 @@ public struct CompletionResult: Sendable, Equatable {
     public var isLoading: Bool
     /// The command path being completed, e.g. `["git", "checkout"]`.
     public var commandPath: [String]
+    /// A hint for the popup, e.g. that the safety mode stopped a program from running.
+    public var notice: String?
 
     public static let empty = CompletionResult(items: [], query: "", isLoading: false, commandPath: [])
 }
@@ -515,6 +517,9 @@ public final class Engine: @unchecked Sendable {
         guard let results = generators.results(for: job) else {
             c.isLoading = true
             return
+        }
+        if let program = generators.blockedProgram(for: job), c.notice == nil {
+            c.notice = generators.safety.notice(blocked: program)
         }
         for s in results {
             var item = s

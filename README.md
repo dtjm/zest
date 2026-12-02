@@ -184,6 +184,35 @@ To share a spec with everyone, add it to [`specs/`](specs) and open a pull reque
 [Adding a command](docs/adding-a-command.md) walks through it, and the
 [spec format reference](docs/spec-format.md) lists every field.
 
+## Safety mode
+
+Specs can run programs to list things (branches, containers, tasks). A spec you did not write, or a
+spec project that was attacked, should not be able to run anything it likes. **Settings → General →
+Safety mode** picks what specs may do:
+
+| Mode | Programs specs can run | Network |
+| --- | --- | --- |
+| Unrestricted | Any | Update checks, if on |
+| **Default** | Only a built-in list, plus the names or patterns you add in Settings | Update checks, if on |
+| Paranoid | None | None, including update checks |
+
+The built-in list is `git`, `jj`, `mise`, `gh`, `orbctl`, `colima`, `tilt`, `tofu`, `drush`,
+`composer`, `ls`, `cat`, `grep`, `sort`, `uniq`, `cut`, `head`, `tail`, `tr`, `wc`, `basename`,
+`dirname`, `echo` and `printf`. A pattern is a name (`docker`, `kube*`) or an absolute path (`/opt/homebrew/bin/*`); a name
+never matches a path. In Default mode a spec's shell command is read before it runs, and is refused
+if it uses anything that cannot be checked (`$(...)`, backticks, `${...}`, subshells, background
+jobs, redirects to files other than `/dev/null`).
+
+Limits: the list decides which program starts, not what it does with its arguments. That is why
+`awk`, `sed`, `node`, `bash`, `env` and `find` are not on the list: they can run anything. Several
+shipped specs call `awk` or `sed`; their suggestions stay empty in Default mode until you add them.
+Use Paranoid for a hard guarantee. Completing file names, subcommands and options does not run
+anything and works in every mode.
+
+`zest doctor` checks the modes by trying to run real programs through the same gate, and exits
+with an error if one gets through. For the command line tool, the mode is read from the same
+settings (`defaults read io.github.rostik32.zest safetyMode`).
+
 ## Performance
 
 The shell sends each change of the command line to the app and moves on without waiting. It only
