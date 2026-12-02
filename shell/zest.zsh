@@ -156,7 +156,9 @@ _zest_ghost() {
   local match=${history[(r)${(b)BUFFER}?*]}
   [[ -n "$match" && "$match" != *$'\n'* ]] || return
   POSTDISPLAY=${match#$BUFFER}
-  region_highlight+=("P0 ${#POSTDISPLAY} fg=8 memo=zest-ghost")
+  # P offsets count from the start of PREDISPLAY+BUFFER+POSTDISPLAY: grey only the suggestion.
+  local from=$(( ${#PREDISPLAY} + ${#BUFFER} ))
+  region_highlight+=("P$from $(( from + ${#POSTDISPLAY} )) fg=8 memo=zest-ghost")
 }
 
 # --- Keys -----------------------------------------------------------------------
