@@ -9,6 +9,9 @@ import Yams
 public enum SecurityMode: String, Sendable, CaseIterable, Comparable {
     /// The default. Specs may run generator scripts, and the app checks for updates.
     case standard
+    /// Only allowlisted tools run, git with its config overridden so it cannot start other
+    /// programs, and every tool runs without network access. zest itself makes no requests.
+    case safe
     /// No external program runs and no network request is made. Spec generators that run
     /// scripts return nothing; static suggestions, files, folders and history still work.
     case paranoid
@@ -16,14 +19,15 @@ public enum SecurityMode: String, Sendable, CaseIterable, Comparable {
     var strictness: Int {
         switch self {
         case .standard: return 0
-        case .paranoid: return 1
+        case .safe: return 1
+        case .paranoid: return 2
         }
     }
 
     public static func < (a: SecurityMode, b: SecurityMode) -> Bool { a.strictness < b.strictness }
 
-    /// Whether spec generators may start external programs.
-    public var allowsExecutables: Bool { self == .standard }
+    /// Whether spec generators may start external programs at all (safe mode: only some).
+    public var allowsExecutables: Bool { self != .paranoid }
 
     /// Whether zest itself (the update check) may make network requests.
     public var allowsNetwork: Bool { self == .standard }
@@ -31,6 +35,7 @@ public enum SecurityMode: String, Sendable, CaseIterable, Comparable {
     public var summary: String {
         switch self {
         case .standard: return "specs may run generator scripts; zest checks GitHub for updates"
+        case .safe: return "only allowlisted tools run (git hardened), with no network access; zest makes no network requests"
         case .paranoid: return "no external programs and no network requests"
         }
     }
@@ -39,7 +44,9 @@ public enum SecurityMode: String, Sendable, CaseIterable, Comparable {
 /// The settings in `~/.config/zest/config.yaml`.
 ///
 /// ```yaml
-/// mode: paranoid   # standard (default) | paranoid
+/// mode: safe       # standard (default) | safe | paranoid
+/// safe:
+///   allow: [jj]    # extra tools safe mode may run (they still get no network)
 /// ```
 ///
 /// The `ZEST_SAFETY_MODE` environment variable can also set the mode. When both are present the
@@ -50,10 +57,12 @@ public struct ZestConfig: Sendable, Equatable {
     public var mode: SecurityMode
     /// Where the mode came from, for `zest config`.
     public var modeSource: String
+    /// Extra tools safe mode may run, from `safe: allow:`. Only the file can add to this.
+    public var safeAllow: [String] = []
     /// Set when the config file is broken. The mode is then `paranoid`.
     public var problem: String?
 
-    public static let standard = ZestConfig(mode: .standard, modeSource: "default", problem: nil)
+    public static let standard = ZestConfig(mode: .standard, modeSource: "default", safeAllow: [], problem: nil)
 
     public static var fileURL: URL {
         SpecStore.userSpecsDirectory.deletingLastPathComponent().appendingPathComponent("config.yaml")
@@ -61,6 +70,11 @@ public struct ZestConfig: Sendable, Equatable {
 
     private struct File: Decodable {
         var mode: String?
+        var safe: Safe?
+
+        struct Safe: Decodable {
+            var allow: [String]?
+        }
     }
 
     public static func load(
@@ -86,6 +100,14 @@ public struct ZestConfig: Sendable, Equatable {
                 // An empty or comment-only file has no settings; it is not an error.
                 let isEmpty = try Yams.load(yaml: text) == nil
                 let parsed = isEmpty ? File() : try YAMLDecoder().decode(File.self, from: text)
+                for tool in parsed.safe?.allow ?? [] {
+                    // By name only: a path would let a spec-writer's file in a project run.
+                    if tool.isEmpty || tool.contains("/") || tool.contains(" ") {
+                        fail("\(file.path): safe.allow entry \"\(tool)\" must be a bare tool name such as jj")
+                    } else {
+                        config.safeAllow.append(tool)
+                    }
+                }
                 if let name = parsed.mode {
                     if let mode = SecurityMode(rawValue: name) {
                         tighten(mode, file.path)

@@ -39,9 +39,9 @@ small native app instead of a web view with a terminal proxy in front of every s
   Night, GitHub, …), or the theme your VS Code or Cursor uses right now. Material Icon Theme file
   icons and Codicons, as in the editor.
 - **Private.** Everything runs on your Mac. zest makes no network requests except checking
-  GitHub for updates, which you can turn off. Set `mode: paranoid` in `~/.config/zest/config.yaml`
-  and zest runs no external program and makes no network request at all
-  ([security modes](docs/security-modes.md)).
+  GitHub for updates, which you can turn off. Set `mode: safe` in `~/.config/zest/config.yaml`
+  and specs can only run a hardened `git`, with no network; `mode: paranoid` runs nothing and
+  makes no network request at all ([security modes](docs/security-modes.md)).
 
 ## Requirements
 

@@ -69,31 +69,50 @@ public struct ProcessShellRunner: ShellRunner {
     /// "found but not executable").
     public static let blockedStatus: Int32 = 126
 
+    private static func blocked(_ reason: String) -> ShellResult {
+        ShellResult(stdout: "", stderr: "zest: blocked, \(reason)", status: blockedStatus)
+    }
+
     public func run(_ script: Script, cwd: String, timeout: TimeInterval) -> ShellResult {
-        let mode = config.mode
-        guard mode.allowsExecutables else {
-            return ShellResult(
-                stdout: "", stderr: "zest: blocked, \(mode.rawValue) mode runs no external programs",
-                status: Self.blockedStatus)
-        }
+        let settings = config.config
+        var env = ProcessInfo.processInfo.environment
         let process = Process()
-        switch script {
-        case .shell(let command):
-            process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-            // -f: skip the user's startup files so scripts run fast and predictably.
-            process.arguments = ["-f", "-c", command]
-        case .argv(let argv):
-            guard let first = argv.first else { return ShellResult(stdout: "", status: 127) }
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-            process.arguments = [first] + argv.dropFirst()
+        switch settings.mode {
+        case .paranoid:
+            return Self.blocked("paranoid mode runs no external programs")
+        case .safe:
+            let policy = ExecutionPolicy(extraTools: Set(settings.safeAllow))
+            switch policy.prepare(script, searchPath: Self.searchPath(env["PATH"]), environment: env) {
+            case .deny(let reason):
+                return Self.blocked("safe mode: \(reason)")
+            case .run(let command):
+                // No network for anything that runs, enforced by the OS and not by the tool's good manners.
+                guard FileManager.default.isExecutableFile(atPath: ExecutionPolicy.sandboxExecutable) else {
+                    return Self.blocked("safe mode: \(ExecutionPolicy.sandboxExecutable) is missing, so tools cannot be run without network access")
+                }
+                let sandboxed = policy.sandboxed(command)
+                process.executableURL = URL(fileURLWithPath: sandboxed.executable)
+                process.arguments = sandboxed.arguments
+                env = sandboxed.environment
+            }
+        case .standard:
+            switch script {
+            case .shell(let command):
+                process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+                // -f: skip the user's startup files so scripts run fast and predictably.
+                process.arguments = ["-f", "-c", command]
+            case .argv(let argv):
+                guard let first = argv.first else { return ShellResult(stdout: "", status: 127) }
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+                process.arguments = [first] + argv.dropFirst()
+            }
+            env["NO_COLOR"] = "1"
+            env["TERM"] = "dumb"
+            env["PAGER"] = "cat"
+            env["GIT_PAGER"] = "cat"
+            env["PATH"] = Self.searchPath(env["PATH"])
         }
         process.currentDirectoryURL = URL(fileURLWithPath: cwd)
-        var env = ProcessInfo.processInfo.environment
-        env["NO_COLOR"] = "1"
-        env["TERM"] = "dumb"
-        env["PAGER"] = "cat"
-        env["GIT_PAGER"] = "cat"
-        env["PATH"] = Self.searchPath(env["PATH"])
         process.environment = env
 
         let out = Pipe()
@@ -139,7 +158,7 @@ public struct ProcessShellRunner: ShellRunner {
     }
 
     /// Apps started from Finder get a minimal PATH; add the usual tool locations.
-    static func searchPath(_ current: String?) -> String {
+    public static func searchPath(_ current: String?) -> String {
         let extra = ["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", NSHomeDirectory() + "/.local/bin"]
         var parts = (current ?? "/usr/bin:/bin:/usr/sbin:/sbin").split(separator: ":").map(String.init)
         for dir in extra where !parts.contains(dir) { parts.append(dir) }

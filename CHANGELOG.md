@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Safe mode: `mode: safe` lets spec scripts run only `git` (with config overrides so no repository can make
+  it run another program, and only inspection subcommands) and tools you list under `safe: allow:`, each
+  in a sandbox with no network. Shell syntax in scripts is refused; zest makes no update check.
+  `zest config --check 'git fetch'` shows what a mode would do with a command.
 - Paranoid mode: set `mode: paranoid` in `~/.config/zest/config.yaml` (or `ZEST_SAFETY_MODE=paranoid`) and zest
   runs no external program for specs and makes no network request, update checks included. A broken
   config file counts as paranoid. `zest config` shows the mode in effect. See docs/security-modes.md.
