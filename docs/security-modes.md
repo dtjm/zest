@@ -10,7 +10,7 @@ Set the mode in `~/.config/zest/config.yaml` (or `$XDG_CONFIG_HOME/zest/config.y
 mode: paranoid   # standard (default) | paranoid
 ```
 
-`ZEST_MODE=paranoid` in the environment works too. If the file and the variable disagree, the
+`ZEST_SAFETY_MODE=paranoid` in the environment works too. If the file and the variable disagree, the
 stricter one wins, so neither can loosen the other. If the file cannot be read or has an unknown
 mode, zest runs as `paranoid`. Zest.app notices edits to the file without a restart.
 

@@ -29,16 +29,16 @@ import Testing
 
     @Test func environmentCanTightenButNotLoosen() throws {
         let standardFile = try write("mode: standard\n")
-        #expect(ZestConfig.load(file: standardFile, environment: ["ZEST_MODE": "paranoid"]).mode == .paranoid)
+        #expect(ZestConfig.load(file: standardFile, environment: ["ZEST_SAFETY_MODE": "paranoid"]).mode == .paranoid)
         let paranoidFile = try write("mode: paranoid\n")
-        #expect(ZestConfig.load(file: paranoidFile, environment: ["ZEST_MODE": "standard"]).mode == .paranoid)
+        #expect(ZestConfig.load(file: paranoidFile, environment: ["ZEST_SAFETY_MODE": "standard"]).mode == .paranoid)
     }
 
     @Test func unknownModeFailsClosed() throws {
         let config = ZestConfig.load(file: try write("mode: relaxed\n"), environment: [:])
         #expect(config.mode == .paranoid)
         #expect(config.problem != nil)
-        let env = ZestConfig.load(file: try write(nil), environment: ["ZEST_MODE": "nope"])
+        let env = ZestConfig.load(file: try write(nil), environment: ["ZEST_SAFETY_MODE": "nope"])
         #expect(env.mode == .paranoid)
     }
 
@@ -63,7 +63,7 @@ import Testing
 
     @Test func paranoidRunsNothing() throws {
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent("zest-ran-\(UUID().uuidString)")
-        let runner = ProcessShellRunner(config: ConfigStore(file: try write(nil), environment: ["ZEST_MODE": "paranoid"]))
+        let runner = ProcessShellRunner(config: ConfigStore(file: try write(nil), environment: ["ZEST_SAFETY_MODE": "paranoid"]))
         for script in [Script.shell("touch \(marker.path)"), .argv(["touch", marker.path])] {
             let result = runner.run(script, cwd: "/", timeout: 5)
             #expect(result.status == ProcessShellRunner.blockedStatus)

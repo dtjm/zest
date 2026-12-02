@@ -300,7 +300,7 @@ struct Config: ParsableCommand {
         standard (default): specs may run generator scripts; the app checks GitHub for updates.
         paranoid: no external program runs and no network request is made.
 
-        ZEST_MODE=paranoid in the environment works too. If both are set, the stricter one wins.
+        ZEST_SAFETY_MODE=paranoid in the environment works too. If both are set, the stricter one wins.
         A config file zest cannot read counts as paranoid. Zest.app does not need a restart:
         it notices when the file changes.
         """)

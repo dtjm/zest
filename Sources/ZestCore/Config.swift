@@ -42,7 +42,7 @@ public enum SecurityMode: String, Sendable, CaseIterable, Comparable {
 /// mode: paranoid   # standard (default) | paranoid
 /// ```
 ///
-/// The `ZEST_MODE` environment variable can also set the mode. When both are present the
+/// The `ZEST_SAFETY_MODE` environment variable can also set the mode. When both are present the
 /// stricter one wins, so neither can loosen the other, and a spec cannot touch either.
 /// A config file that cannot be read or understood counts as `paranoid`: a mistake in the
 /// file never leaves you less protected than you asked to be.
@@ -98,11 +98,11 @@ public struct ZestConfig: Sendable, Equatable {
             }
         }
 
-        if let name = environment["ZEST_MODE"], !name.isEmpty {
+        if let name = environment["ZEST_SAFETY_MODE"], !name.isEmpty {
             if let mode = SecurityMode(rawValue: name) {
-                tighten(mode, "ZEST_MODE")
+                tighten(mode, "ZEST_SAFETY_MODE")
             } else {
-                fail("ZEST_MODE: unknown mode \"\(name)\"")
+                fail("ZEST_SAFETY_MODE: unknown mode \"\(name)\"")
             }
         }
         return config
