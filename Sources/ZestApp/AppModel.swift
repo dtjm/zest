@@ -122,6 +122,9 @@ final class AppModel: ObservableObject {
         engineSettings.historySuggestions = d.bool(forKey: Pref.history)
         engineSettings.pathCommands = d.bool(forKey: Pref.pathCommands)
         engine.settings = engineSettings
+        let policy = Pref.safetyPolicy
+        engine.generators.safety = policy
+        popup.model.safetyBadge = policy.mode == .paranoid ? "Paranoid" : nil
 
         var controllerSettings = CompletionController.Settings()
         controllerSettings.enabled = enabled

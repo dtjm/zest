@@ -91,7 +91,7 @@ final class JSRuntime {
         return suggestions(from: value)
     }
 
-    func custom(_ fn: JSValue, tokens: [String], cwd: String, timeout: TimeInterval) -> [Suggestion] {
+    func custom(_ fn: JSValue, tokens: [String], cwd: String, timeout: TimeInterval, blocked: BlockedBox? = nil) -> [Suggestion] {
         guard let context = fn.context else { return [] }
         let shell = self.shell
         // Old Fig API: executeShellCommand("cmd") -> Promise<string>.
@@ -100,6 +100,7 @@ final class JSRuntime {
             let ctx = JSContext.current()!
             if arg.isString {
                 let result = shell.run(.shell(arg.toString()), cwd: cwd, timeout: timeout)
+                blocked?.note(result)
                 return Self.resolved(ctx, JSValue(object: result.stdout, in: ctx))
             }
             let command = arg.objectForKeyedSubscript("command")?.toString() ?? ""
@@ -107,6 +108,7 @@ final class JSRuntime {
             var dir = cwd
             if let c = arg.objectForKeyedSubscript("cwd"), c.isString { dir = c.toString() }
             let result = shell.run(.argv([command] + args), cwd: dir, timeout: timeout)
+            blocked?.note(result)
             let object: [String: Any] = ["stdout": result.stdout, "stderr": result.stderr, "status": Int(result.status)]
             return Self.resolved(ctx, JSValue(object: object, in: ctx))
         }
@@ -202,6 +204,24 @@ final class JSRuntime {
         console?.setObject(log, forKeyedSubscript: "error" as NSString)
         console?.setObject(log, forKeyedSubscript: "warn" as NSString)
         context.setObject(console, forKeyedSubscript: "console" as NSString)
+    }
+}
+
+/// Remembers the first program the safety mode refused while a generator ran.
+final class BlockedBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var program: String?
+
+    func note(_ result: ShellResult) {
+        guard let blocked = result.blockedProgram else { return }
+        lock.lock()
+        if program == nil { program = blocked }
+        lock.unlock()
+    }
+
+    var value: String? {
+        lock.lock(); defer { lock.unlock() }
+        return program
     }
 }
 

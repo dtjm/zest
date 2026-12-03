@@ -46,7 +46,7 @@ struct Complete: ParsableCommand {
     @OptionGroup var specs: SpecOptions
 
     func run() throws {
-        let runner = GeneratorRunner()
+        let runner = GeneratorRunner(policy: .load())
         runner.synchronous = true
         let engine = Engine(store: specs.store(), generators: runner)
         let result = engine.complete(CompletionRequest(buffer: buffer, cursor: cursor, cwd: cwd))
@@ -282,6 +282,14 @@ struct Doctor: ParsableCommand {
         line(zshrc.contains("zest"), "~/.zshrc loads zest")
         line(FileManager.default.fileExists(atPath: Paths.socket.path), "Zest.app is running (\(Paths.socket.path))")
         line(ProcessInfo.processInfo.environment["ZEST_SESSION"] != nil, "This shell is connected to zest")
+
+        print("\nSafety (tries to run real programs through the same gate specs use):")
+        let checks = SafetySelfTest.run(configured: .load())
+        for check in checks { line(check.ok, check.text) }
+        if checks.contains(where: { !$0.ok }) {
+            print("\nThe safety checks failed. Do not rely on safety mode until this is fixed.")
+            throw ExitCode.failure
+        }
     }
 }
 
@@ -301,7 +309,7 @@ struct Serve: ParsableCommand {
     @OptionGroup var specs: SpecOptions
 
     func run() throws {
-        let engine = Engine(store: specs.store())
+        let engine = Engine(store: specs.store(), generators: GeneratorRunner(policy: .load()))
         let controller = CompletionController(engine: engine)
         controller.onChange = { state in
             let line = state.line.map { "\($0.buffer)|" } ?? ""

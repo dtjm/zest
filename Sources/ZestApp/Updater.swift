@@ -51,13 +51,19 @@ final class Updater: ObservableObject {
 
     private func checkIfDue() {
         let defaults = Pref.defaults
-        guard defaults.bool(forKey: Pref.autoCheckUpdates) else { return }
+        guard defaults.bool(forKey: Pref.autoCheckUpdates), Pref.safetyPolicy.allowsUpdateChecks else { return }
         let last = defaults.double(forKey: Pref.lastUpdateCheck)
         guard Date().timeIntervalSince1970 - last > 86_400 else { return }
         Task { await check(userInitiated: false) }
     }
 
     func check(userInitiated: Bool) async {
+        // Paranoid mode: no network calls at all. This is the single entry point for the
+        // update check, so a stray caller cannot get around it.
+        guard Pref.safetyPolicy.allowsUpdateChecks else {
+            status = .failed("turned off by paranoid safety mode")
+            return
+        }
         status = .checking
         Pref.defaults.set(Date().timeIntervalSince1970, forKey: Pref.lastUpdateCheck)
         do {
@@ -106,6 +112,10 @@ final class Updater: ObservableObject {
     }
 
     func install() async {
+        guard Pref.safetyPolicy.allowsUpdateChecks else {
+            status = .failed("turned off by paranoid safety mode")
+            return
+        }
         guard let release = latest,
               let zip = release.assets.first(where: { $0.name == "Zest.zip" }),
               let sum = release.assets.first(where: { $0.name == "Zest.zip.sha256" })

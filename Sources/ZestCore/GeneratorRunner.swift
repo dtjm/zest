@@ -20,12 +20,15 @@ public final class GeneratorRunner: @unchecked Sendable {
         var suggestions: [Suggestion]
         var date: Date
         var ttl: TimeInterval
+        /// The program the safety mode refused to run, if any.
+        var blocked: String?
     }
 
     public static let defaultTTL: TimeInterval = 10
     public static let defaultTimeout: TimeInterval = 5
 
-    let shell: ShellRunner
+    /// Every program a spec starts goes through here, which applies the safety mode.
+    let shell: SafeShellRunner
     weak var store: SpecStore?
     private let lock = NSLock()
     private var cache: [String: Entry] = [:]
@@ -39,9 +42,21 @@ public final class GeneratorRunner: @unchecked Sendable {
     /// Called on a background queue when a generator finishes.
     public var onUpdate: (@Sendable () -> Void)?
 
-    public init(shell: ShellRunner = ProcessShellRunner()) {
-        self.shell = shell
+    public init(shell: ShellRunner = ProcessShellRunner(), policy: SafetyPolicy = SafetyPolicy()) {
+        self.shell = SafeShellRunner(shell, policy: policy)
     }
+
+    /// The safety mode. Can be changed while zest runs; it applies to the next program a spec starts.
+    public var safety: SafetyPolicy {
+        get { shell.policy }
+        set {
+            if newValue != shell.policy { clearCache() }
+            shell.policy = newValue
+        }
+    }
+
+    /// Why recent programs were refused, for `zest doctor` and logs.
+    public var recentDenials: [String] { shell.recentDenials }
 
     public func clearCache() {
         lock.lock()
@@ -76,17 +91,29 @@ public final class GeneratorRunner: @unchecked Sendable {
         return nil
     }
 
-    private func finish(_ job: Job, _ suggestions: [Suggestion]) {
+    /// The program that the safety mode refused to run for this job, once it has finished.
+    func blockedProgram(for job: Job) -> String? {
+        lock.lock(); defer { lock.unlock() }
+        return cache[job.key]?.blocked
+    }
+
+    private func finish(_ job: Job, _ outcome: (suggestions: [Suggestion], blocked: String?)) {
         let ttl = job.generator.cache?.ttl ?? Self.defaultTTL
         lock.lock()
-        cache[job.key] = Entry(suggestions: suggestions, date: Date(), ttl: ttl)
+        cache[job.key] = Entry(suggestions: outcome.suggestions, date: Date(), ttl: ttl, blocked: outcome.blocked)
         running.remove(job.key)
         lock.unlock()
     }
 
     // MARK: - Execution
 
-    private func execute(_ job: Job) -> [Suggestion] {
+    private func execute(_ job: Job) -> (suggestions: [Suggestion], blocked: String?) {
+        let blocked = BlockedBox()
+        let suggestions = run(job, blocked: blocked)
+        return (suggestions, blocked.value)
+    }
+
+    private func run(_ job: Job, blocked: BlockedBox) -> [Suggestion] {
         let g = job.generator
         let timeout = g.scriptTimeout ?? Self.defaultTimeout
         guard let store else { return [] }
@@ -101,7 +128,7 @@ public final class GeneratorRunner: @unchecked Sendable {
 
         if let index = g.js?.custom {
             guard let fn = js.function(spec: job.spec, index: index, store: store) else { return [] }
-            return js.custom(fn, tokens: job.tokens, cwd: job.cwd, timeout: timeout)
+            return js.custom(fn, tokens: job.tokens, cwd: job.cwd, timeout: timeout, blocked: blocked)
         }
 
         var script = g.script
@@ -109,7 +136,9 @@ public final class GeneratorRunner: @unchecked Sendable {
             script = js.script(fn, tokens: job.tokens)
         }
         guard let script else { return [] }
-        let output = shell.run(script, cwd: job.cwd, timeout: timeout).stdout
+        let result = shell.run(script, cwd: job.cwd, timeout: timeout)
+        blocked.note(result)
+        let output = result.stdout
 
         if let index = g.js?.postProcess {
             guard let fn = js.function(spec: job.spec, index: index, store: store) else { return [] }

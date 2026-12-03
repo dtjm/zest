@@ -56,7 +56,8 @@ defer { try? FileManager.default.removeItem(at: work) }
 
 // MARK: - Engine
 
-let runner = GeneratorRunner()
+// The demo runs real commands to record real suggestions.
+let runner = GeneratorRunner(policy: SafetyPolicy(mode: .unrestricted))
 runner.synchronous = true
 var engineSettings = EngineSettings()
 engineSettings.pathCommands = false

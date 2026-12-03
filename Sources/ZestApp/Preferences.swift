@@ -21,6 +21,8 @@ enum Pref {
     static let autoCheckUpdates = "autoCheckUpdates"
     static let autoInstallUpdates = "autoInstallUpdates"
     static let lastUpdateCheck = "lastUpdateCheck"
+    static let safetyMode = SafetyMode.defaultsKey
+    static let safetyAllowed = SafetyMode.allowedKey
     static let onboarded = "onboarded"
 
     static func register() {
@@ -42,8 +44,12 @@ enum Pref {
             themeMatchesEditor: true,
             autoCheckUpdates: true,
             autoInstallUpdates: false,
+            safetyMode: SafetyMode.standard.rawValue,
         ])
     }
+
+    /// The safety mode and extra allowed programs, as set on the General tab.
+    static var safetyPolicy: SafetyPolicy { SafetyPolicy.load(from: .standard) }
 
     static var defaults: UserDefaults { .standard }
 }

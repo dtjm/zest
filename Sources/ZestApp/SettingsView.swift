@@ -62,6 +62,8 @@ private struct StatusRow: View {
 
 private struct GeneralTab: View {
     @ObservedObject var model: AppModel
+    @AppStorage(Pref.safetyMode) private var safetyMode = SafetyMode.standard.rawValue
+    @AppStorage(Pref.safetyAllowed) private var allowedText = ""
 
     var body: some View {
         Form {
@@ -93,6 +95,27 @@ private struct GeneralTab: View {
                 }
                 if let error = model.serverError {
                     StatusRow(ok: false, title: "zest could not start", detail: error)
+                }
+            }
+            Section("Safety") {
+                Picker("Safety mode", selection: $safetyMode) {
+                    ForEach(SafetyMode.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+                }
+                Text((SafetyMode(rawValue: safetyMode) ?? .standard).summary)
+                    .font(.caption).foregroundStyle(.secondary)
+                if safetyMode == SafetyMode.standard.rawValue {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Extra programs specs may run")
+                        TextEditor(text: $allowedText)
+                            .font(.system(.body, design: .monospaced))
+                            .frame(height: 64)
+                        Text("One name or pattern per line, such as `docker` or `/opt/homebrew/bin/*`. Built in: \(SafetyPolicy.builtInAllowList.joined(separator: ", ")).")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if safetyMode == SafetyMode.paranoid.rawValue {
+                    Text("Update checks are off. Install updates by hand.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             Section {
@@ -409,17 +432,20 @@ private struct UpdatesTab: View {
     @ObservedObject var updater: Updater
     @AppStorage(Pref.autoCheckUpdates) private var autoCheck = true
     @AppStorage(Pref.autoInstallUpdates) private var autoInstall = false
+    @AppStorage(Pref.safetyMode) private var safetyMode = SafetyMode.standard.rawValue
+    private var paranoid: Bool { safetyMode == SafetyMode.paranoid.rawValue }
 
     var body: some View {
         Form {
             Section {
                 LabeledContent("Version", value: ZestVersion.current)
                 Toggle("Check for updates automatically", isOn: $autoCheck)
+                    .disabled(paranoid)
                 Toggle("Install updates without asking", isOn: $autoInstall)
                     .disabled(!autoCheck)
                 HStack {
                     Button("Check Now") { Task { await updater.check(userInitiated: true) } }
-                        .disabled(updater.status == .checking || updater.status == .installing)
+                        .disabled(paranoid || updater.status == .checking || updater.status == .installing)
                     Text(statusText).foregroundStyle(.secondary)
                 }
             }
@@ -433,7 +459,7 @@ private struct UpdatesTab: View {
 
     private var statusText: String {
         switch updater.status {
-        case .idle: return ""
+        case .idle: return paranoid ? "Off in paranoid safety mode" : ""
         case .checking: return "Checking…"
         case .upToDate: return "Up to date"
         case .available(let v): return "Version \(v) is available"

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Safety mode (Settings → General): Unrestricted, Default or Paranoid. Default lets specs run only
+  a built-in list of programs plus your own patterns; Paranoid lets them run nothing and turns off
+  update checks, so zest makes no network calls. See the README.
+- `zest doctor` tries to run real programs in each mode and fails if a blocked one runs.
+
 ## 0.1.8 — 2026-11-17
 
 - Specs for AI coding agents: Codex, aider, opencode, Amp, goose and llm.

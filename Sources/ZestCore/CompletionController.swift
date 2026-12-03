@@ -26,6 +26,8 @@ public final class CompletionController: @unchecked Sendable {
         public var items: [Completion]
         public var selected: Int
         public var isLoading: Bool
+        /// A hint to show under the suggestions, e.g. that a program was not run.
+        public var notice: String?
         public var session: String
         /// The terminal app of the session (bundle id or $TERM_PROGRAM).
         public var app: String
@@ -34,7 +36,7 @@ public final class CompletionController: @unchecked Sendable {
         /// Where the command line starts, for terminals that report it themselves.
         public var start: ShellProtocol.GridPosition?
 
-        public static let hidden = State(visible: false, items: [], selected: 0, isLoading: false, session: "", app: "", shellPID: 0, line: nil, start: nil)
+        public static let hidden = State(visible: false, items: [], selected: 0, isLoading: false, notice: nil, session: "", app: "", shellPID: 0, line: nil, start: nil)
 
         public var selectedItem: Completion? { items.indices.contains(selected) ? items[selected] : nil }
     }
@@ -187,12 +189,15 @@ public final class CompletionController: @unchecked Sendable {
         let selectedName = keepSelection && navigated ? state.selectedItem?.name : nil
         state.items = result.items
         state.isLoading = result.isLoading
+        state.notice = result.notice
         state.selected = selectedName.flatMap { name in result.items.firstIndex { $0.name == name } } ?? 0
         publish(visible: shouldShow(line))
     }
 
     private func shouldShow(_ line: ShellProtocol.Line) -> Bool {
-        guard !result.items.isEmpty, dismissedLine == nil else { return false }
+        guard dismissedLine == nil else { return false }
+        // A hint alone is worth showing: it says why there is nothing to suggest.
+        if result.items.isEmpty { return result.notice != nil }
         // Nothing to add when the only suggestion is exactly what was typed.
         if result.items.allSatisfy({ $0.insertText == result.query && !result.query.isEmpty }) { return false }
         return true

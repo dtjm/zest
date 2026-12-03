@@ -60,7 +60,7 @@ enum Fixtures {
         shell: [String: String] = ["git branch": "main\nfeature/x\n", "list-items": "a,b", "other-items": "x,y"],
         usage: UsageStore? = nil
     ) -> Engine {
-        let runner = GeneratorRunner(shell: FakeShell(outputs: shell))
+        let runner = GeneratorRunner(shell: FakeShell(outputs: shell), policy: SafetyPolicy(mode: .unrestricted))
         runner.synchronous = true
         var settings = EngineSettings()
         settings.pathCommands = false
