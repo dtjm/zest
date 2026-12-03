@@ -29,7 +29,14 @@ public struct SpecSimulator {
     public var slowLimit: TimeInterval = 0.75
     /// How many subcommands get their own lines checked, per level.
     public var subcommandLimit = 400
-    let cwd = FileManager.default.temporaryDirectory.path
+    /// An empty folder of its own: in a busy temp folder, folders matching `-` crowd the options out
+    /// of the 100 suggestions and the check reports options that are in fact there.
+    let cwd: String = {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zest-simulator-cwd")
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url.path
+    }()
 
     public init(directories: [URL]) {
         store = SpecStore(directories: directories)

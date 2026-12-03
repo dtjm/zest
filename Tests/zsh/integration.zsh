@@ -26,7 +26,7 @@ check() {
   # One key at a time, like a person types: zle skips redraws while input is pending.
   local key
   for key in "${(@s:|:)keys}"; do
-    [[ $key == SLEEP ]] && { sleep 0.6; continue; }
+    [[ $key == SLEEP ]] && { sleep 1.0; continue; }
     zpty -w -n z "$key"
     sleep 0.08
     zpty -r -t z _ 2>/dev/null
@@ -48,7 +48,8 @@ check "tab inserts subcommand" "g|i|t| |c|h|e|c|"$'\t' "git checkout "
 check "arrow down then tab" "g|i|t| |c|h|e|c|"$'\e[B'"|"$'\t' "git cherry-pick "
 check "enter runs the line when the popup is closed" "p|r|i|n|t| |h|i|"$'\r' ""
 check "enter after a space runs the command" "g|i|t| |s|t|a|t|u|s| |"$'\r' ""
-# Wait out KEYTIMEOUT after Esc, or zle reads Esc+Tab as Meta-Tab.
+# Wait out KEYTIMEOUT (0.4 s) and the app's answer to Esc (up to 0.25 s), or zle reads Esc+Tab as
+# Meta-Tab, which inserts a tab.
 check "escape closes the popup, so Tab does not insert" "g|i|t| |c|h|e|c|"$'\e'"|SLEEP|"$'\t' "git chec"
 check "folders" "c|d| |S|o|u|r|"$'\t' "cd Sources/"
 check "option" "l|s| |-|-|c|o|l|"$'\t' "ls --color="
