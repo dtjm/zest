@@ -24,6 +24,8 @@ enum CaretLocator {
     struct Caret {
         var rect: CGRect
         var cellWidth: CGFloat?
+        /// Computed from the terminal's grid, so it can be off by part of a row.
+        var estimated = false
     }
 
     private static var manualAccessibilityEnabled = Set<pid_t>()
@@ -63,7 +65,7 @@ enum CaretLocator {
         if let start, let cursor, let frame = frame(of: focused), frame.width > 0, frame.height > 0 {
             let rect = gridCaret(in: frame, start: start, cursor: cursor, font: font(of: focused))
             Log.popup.debug("grid caret: \(start.row),\(start.column) at \(start.cursor) of \(start.rows)x\(start.columns), cursor \(cursor) -> \(rect.debugDescription, privacy: .public)")
-            if isUsable(rect) { return Caret(rect: toCocoa(rect), cellWidth: rect.width) }
+            if isUsable(rect) { return Caret(rect: toCocoa(rect), cellWidth: rect.width, estimated: true) }
         }
         return nil
     }

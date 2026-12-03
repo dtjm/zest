@@ -166,8 +166,11 @@ final class PopupController {
 
         let screen = NSScreen.screens.first { $0.frame.contains(caret.rect.origin) } ?? NSScreen.main
         let visible = screen?.visibleFrame ?? .zero
-        var y = caret.rect.minY - 4 - height
-        if y < visible.minY { y = caret.rect.maxY + 4 }  // Not enough room below: open upwards.
+        // A caret placed from the grid can be off by part of a row: leave room for that so
+        // the popup never covers the line being typed.
+        let gap = caret.estimated ? 4 + caret.rect.height * 0.6 : 4
+        var y = caret.rect.minY - gap - height
+        if y < visible.minY { y = caret.rect.maxY + gap }  // Not enough room below: open upwards.
         x = min(max(x, visible.minX + 4), visible.maxX - width - 4)
 
         panel.setFrame(NSRect(x: x, y: y, width: width, height: height), display: true)
