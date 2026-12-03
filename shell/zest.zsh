@@ -107,8 +107,10 @@ _zest_redraw() {
   _zest_connect || return
   # This runs before the screen is redrawn, so the terminal's cursor is still where
   # the previous state put it.
+  # Ask on every change (unless keys are queued up): the screen can move under us
+  # (clear-screen, scrolling, a redrawn prompt), which makes an earlier answer stale.
   if (( _zest_ask_position )) && [[ -n "$BUFFER" ]] &&
-     [[ -z "${before#*:}" || "$_zest_where_size" != "$LINES:$COLUMNS" ]]; then
+     { (( ! PENDING )) || [[ -z "${before#*:}" || "$_zest_where_size" != "$LINES:$COLUMNS" ]] }; then
     _zest_where "${${before%%:*}:-0}"
   fi
   _zest_line && _zest_write "line"$'\x1f'"$REPLY"
